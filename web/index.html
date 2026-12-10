@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>片語 · 影片轉文字</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/library.js" defer></script>
+  <script src="/static/app.js?v=20261202-progress2" defer></script>
+</head>
+<!-- A local transcription workbench: cool paper, blue actions, a narrow recent-work rail.
+     Input leads; actual transcript replaces the empty workspace. No illustrative results. -->
+<body>
+  <a class="skip-link" href="#main">跳到主要內容</a>
+  <div class="shell">
+    <aside class="sidebar" aria-label="最近的影片">
+      <a class="brand" href="/" aria-label="片語首頁"><span class="brand-mark" aria-hidden="true">片</span><span>片語<small>ClipText</small></span></a>
+      <button id="new-job" class="new-button" type="button"><span aria-hidden="true">＋</span> 新的影片</button>
+      <details id="history-details" open>
+        <summary>最近處理 <span id="history-count">0</span></summary>
+        <div class="library-controls">
+          <label class="sr-only" for="history-search">搜尋影片標題</label>
+          <input id="history-search" type="search" placeholder="搜尋影片標題" autocomplete="off">
+          <div class="library-filter-row"><label class="sr-only" for="history-filter">篩選分組</label><select id="history-filter"><option value="all">全部影片</option><option value="ungrouped">未分組</option><option value="trash">回收筒</option></select><button id="create-group" class="library-button" type="button">＋分組</button></div>
+          <div id="group-actions" class="library-toolbar" hidden><button id="rename-group" class="library-button" type="button">分組改名</button><button id="remove-group" class="library-button danger-text" type="button">移除分組</button></div>
+          <div class="library-toolbar"><label class="sr-only" for="history-status">篩選處理狀態</label><select id="history-status"><option value="all">所有狀態</option><option value="complete">已完成</option><option value="partial">部分完成</option><option value="active">處理中</option><option value="failed">未完成／已中斷</option><option value="cancelled">已取消</option></select><button id="manage-history" class="library-button" type="button" aria-expanded="false" aria-controls="history-batch">管理</button></div>
+          <div id="history-batch" class="history-batch" hidden>
+            <label class="library-select-all"><input id="select-visible" type="checkbox">全選目前列表</label><span id="selection-count" role="status">已選 0 筆</span>
+            <div class="library-toolbar library-batch-actions"><button id="move-selected" class="library-button" type="button" disabled>加入分組</button><button id="remove-selected-groups" class="library-button" type="button" disabled>移出分組</button><button id="trash-selected" class="library-button danger-text" type="button" disabled>刪除</button><button id="restore-selected" class="library-button" type="button" disabled hidden>還原</button></div>
+          </div>
+          <p id="library-hint" class="library-hint" hidden>回收筒保留影片及文字，可隨時還原；仍佔用本機空間。</p>
+        </div>
+        <nav id="history" aria-label="處理紀錄"><p class="history-empty">你的影片紀錄會留在這裡。</p></nav>
+      </details>
+      <div class="local-note"><span class="status-dot" aria-hidden="true"></span> 本機轉錄</div>
+    </aside>
+    <main id="main">
+      <header class="topbar"><span id="connection" class="connection">正在連接…</span></header>
+      <div class="workspace">
+        <section id="progress-section" class="progress-section" aria-labelledby="progress-title" hidden>
+          <div class="progress-top"><div><h2 id="progress-title" aria-live="polite">準備處理</h2><p id="progress-subtitle" hidden></p></div><button id="cancel" class="secondary" type="button">取消處理</button></div>
+          <div id="speech-meter" class="speech-meter" hidden><progress id="speech-bar" max="100" aria-label="語音辨識進度"></progress><span id="speech-percent" aria-hidden="true"></span></div>
+        </section>
+
+        <section id="input-section" aria-labelledby="intro-title">
+          <div class="intro"><h1 id="intro-title">影片轉文字</h1></div>
+          <form id="source-form">
+            <label class="field-title" for="source-url">影片連結</label>
+            <textarea id="source-url" name="url" rows="3" maxlength="65536" aria-describedby="batch-input-hint" placeholder="貼上網址或分享文字，多支可分行貼上" spellcheck="false"></textarea>
+            <p id="batch-input-hint" class="batch-hint" role="status" aria-live="polite">每批最多 20 個連結。</p>
+            <div class="or"><span>或上傳檔案</span></div>
+            <div id="drop-zone" class="drop-zone">
+              <div class="upload-symbol" aria-hidden="true">↥</div>
+              <div><strong id="file-label">拖放影片或音訊</strong><p id="file-help">MP4、MOV、WebM 或音訊 · 最大 500 MB／4 小時</p></div>
+              <label class="file-button">選擇檔案<input id="source-file" type="file" accept=".mp4,.mov,.m4v,.mkv,.webm,.avi,.mp3,.m4a,.wav,.aac,.ogg,.flac" aria-label="選擇影片或音訊檔案"></label>
+              <button id="clear-file" class="text-button" type="button" hidden>移除</button>
+            </div>
+            <div class="options">
+              <label class="language-label" for="language">語音語言<select id="language"><option value="auto">自動辨識</option><option value="zh">中文（普通話）</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option></select></label>
+              <label class="check-label"><input id="analyze" type="checkbox" checked><span>辨識畫面文字與標籤</span></label>
+            </div>
+            <div class="form-footer"><button id="submit" class="primary" type="submit">開始轉文字 <span aria-hidden="true">↗</span></button></div>
+            <p id="form-error" class="error" role="alert" hidden></p>
+          </form>
+          <p class="source-note">連結無法取得時，可上傳影片。</p>
+        </section>
+
+        <section id="queue-section" class="queue-section" aria-labelledby="queue-title" hidden>
+          <h2 id="queue-title">最近批次</h2><p id="queue-summary" class="muted" role="status" aria-live="polite"></p>
+          <ol id="queue-list"></ol>
+        </section>
+
+        <section id="result-section" aria-labelledby="result-title" hidden>
+          <div class="result-heading"><div><h1 id="result-title"></h1><p id="result-meta" class="muted"></p></div><button id="another" class="secondary" type="button">處理另一支影片</button></div>
+          <div id="warnings" class="notice" role="status" hidden></div>
+          <div class="result-layout">
+            <div class="result-main">
+              <div class="tabs" role="tablist" aria-label="檢視結果"><button role="tab" id="tab-text" aria-selected="true" aria-controls="panel-text" data-tab="text">逐字稿</button><button role="tab" id="tab-timeline" aria-selected="false" aria-controls="panel-timeline" tabindex="-1" data-tab="timeline">時間分段</button><button role="tab" id="tab-frames" aria-selected="false" aria-controls="panel-frames" tabindex="-1" data-tab="frames">畫面辨識</button></div>
+              <div id="panel-text" role="tabpanel" aria-labelledby="tab-text" tabindex="0"><div class="transcript-tools"><span id="word-count" class="muted"></span><button id="copy-text" class="secondary small" type="button">複製全文</button></div><div id="transcript" class="transcript"></div><p class="result-footnote">自動辨識可能漏字或出錯，請對照原片。</p></div>
+              <div id="panel-timeline" role="tabpanel" aria-labelledby="tab-timeline" tabindex="0" hidden><div id="segments"></div></div>
+              <div id="panel-frames" role="tabpanel" aria-labelledby="tab-frames" tabindex="0" hidden><p class="panel-hint">最多辨識 12 張代表畫面。</p><div id="frames"></div></div>
+            </div>
+            <aside class="result-aside" aria-label="影片與下載">
+              <video id="player" controls preload="metadata" playsinline></video>
+              <h2>下載</h2>
+              <a id="download-txt" class="download" download>純文字 <span>TXT ↓</span></a>
+              <a id="download-srt" class="download" download>時間字幕 <span>SRT ↓</span></a>
+              <a id="download-video" class="download" download>影片／音訊檔案 <span>↓</span></a>
+              <a id="download-frames" class="download" download>畫面辨識結果 <span>JSON ↓</span></a>
+              <button id="delete-job" class="danger-button" type="button">移到回收筒</button>
+              <div id="delete-confirm" class="delete-confirm" hidden><p>移到回收筒後會保留檔案，可從左側還原。</p><button id="confirm-delete" class="danger-button" type="button">確認移到回收筒</button><button id="keep-job" class="text-button" type="button">保留</button></div>
+            </aside>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <dialog id="library-dialog" aria-labelledby="library-dialog-title" aria-describedby="library-dialog-description">
+    <form id="library-dialog-form">
+      <h2 id="library-dialog-title"></h2><p id="library-dialog-description"></p>
+      <div id="library-name-field"><label for="library-name">名稱</label><input id="library-name" type="text" autocomplete="off"></div>
+      <fieldset id="library-group-field" hidden><legend>分組（可多選）</legend><div id="library-groups"></div></fieldset>
+      <p id="library-dialog-error" class="error" role="alert" hidden></p>
+      <div class="library-dialog-actions"><button id="library-dialog-cancel" type="button" class="secondary">取消</button><button id="library-dialog-submit" type="submit" class="primary">儲存</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
